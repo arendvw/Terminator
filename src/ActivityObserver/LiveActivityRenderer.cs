@@ -253,23 +253,34 @@ public sealed class LiveActivityRenderer : IDisposable
             .AddColumn("")
             .AddColumn("");
 
+        var now = DateTime.UtcNow;
         foreach (var e in table.SnapshotOrderedByStartUtc())
         {
-            var progress = e.LastProgress.HasValue
-                ? $"{e.LastProgress:P0}"
-                : "";
-
-            var duration = (e.EndedUtc - e.StartedUtc)?.TotalSeconds;
             t.AddRow(
                 StatusIcon(e.StartedUtc != null, e.EndedUtc != null, frame),
                 new Markup(e.Description ?? ""),
                 new SingleLine(Sanitize(e.LastProgressMessage).Replace('\n', ' ')),
-                new Markup(e.EndedUtc == null ? progress : $"{duration:0.0}s")
+                new Markup(TimeCell(e.StartedUtc, e.EndedUtc, e.LastProgress, now))
             );
         }
 
         return t;
     }
+
+    /// <summary>
+    /// The last column of a step: its duration once it ended, and while it runs the time so far, ticking with each
+    /// redraw, after its progress when it reports one. A step that has not started shows nothing.
+    /// </summary>
+    internal static string TimeCell(DateTime? startedUtc, DateTime? endedUtc, double? progress, DateTime nowUtc)
+    {
+        if (startedUtc is not { } started) return "";
+        if (endedUtc is { } ended) return Seconds(ended - started);
+
+        var elapsed = Seconds(nowUtc - started);
+        return progress.HasValue ? $"{progress:P0} {elapsed}" : elapsed;
+    }
+
+    private static string Seconds(TimeSpan duration) => $"{Math.Max(0, duration.TotalSeconds):0.0}s";
 
     /// <summary>
     /// The width of the status column: what the step table needs, at most three fifths of the

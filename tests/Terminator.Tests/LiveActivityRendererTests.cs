@@ -1,3 +1,4 @@
+using System.Globalization;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 using Terminator.ActivityObserver;
@@ -35,6 +36,55 @@ public class LiveActivityRendererTests
     public void Sanitize_ReturnsEmptyForNoText(string? input)
     {
         Assert.Equal(string.Empty, LiveActivityRenderer.Sanitize(input));
+    }
+
+    private static readonly DateTime Started = new(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void TimeCell_IsEmptyBeforeTheStepStarts()
+    {
+        Assert.Equal("", LiveActivityRenderer.TimeCell(null, null, null, Started));
+    }
+
+    [Fact]
+    public void TimeCell_TicksWhileTheStepRuns()
+    {
+        using var _ = new CultureScope(CultureInfo.InvariantCulture);
+
+        Assert.Equal("12.4s", LiveActivityRenderer.TimeCell(Started, null, null, Started.AddSeconds(12.43)));
+    }
+
+    [Fact]
+    public void TimeCell_ShowsProgressBeforeTheTimeSoFar()
+    {
+        using var _ = new CultureScope(CultureInfo.InvariantCulture);
+
+        Assert.Equal("50% 3.0s", LiveActivityRenderer.TimeCell(Started, null, 0.5, Started.AddSeconds(3)).Replace(" %", "%"));
+    }
+
+    [Fact]
+    public void TimeCell_ShowsTheDurationOnceTheStepEnded()
+    {
+        using var _ = new CultureScope(CultureInfo.InvariantCulture);
+
+        Assert.Equal("2.5s", LiveActivityRenderer.TimeCell(Started, Started.AddSeconds(2.5), 1, Started.AddMinutes(5)));
+    }
+
+    [Fact]
+    public void TimeCell_FollowsTheCultureLikeTheFinishedSteps()
+    {
+        using var _ = new CultureScope(new CultureInfo("nl-NL"));
+
+        Assert.Equal("12,4s", LiveActivityRenderer.TimeCell(Started, null, null, Started.AddSeconds(12.4)));
+    }
+
+    private sealed class CultureScope : IDisposable
+    {
+        private readonly CultureInfo _previous = CultureInfo.CurrentCulture;
+
+        public CultureScope(CultureInfo culture) => CultureInfo.CurrentCulture = culture;
+
+        public void Dispose() => CultureInfo.CurrentCulture = _previous;
     }
 
     [Fact]
